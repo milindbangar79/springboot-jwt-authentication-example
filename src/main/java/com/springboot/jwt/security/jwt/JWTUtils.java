@@ -12,13 +12,13 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.BadJWTException;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.text.ParseException;
@@ -41,7 +41,7 @@ public class JWTUtils {
     @Value("${auth.app.privateKey.alias}")
     private String privateKeyAlias;
 
-    private static final Logger logger = LogManager.getLogger(JWTUtils.class);
+    private static final Logger logger = LoggerFactory.getLogger(JWTUtils.class);
 
     //Do not use this approach for actualt implementation. Instead use Key based approach
     private static final String ENCODED_KEY = "SecretKeyToGenJWTsToGenerateTokenWhichWillBeUsedEventuallyToDecodeAndGetSubject";
