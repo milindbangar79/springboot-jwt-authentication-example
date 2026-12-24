@@ -3,6 +3,8 @@ package com.springboot.jwt.security;
 
 import com.springboot.jwt.security.jwt.AuthenticationEntryPointJwt;
 import com.springboot.jwt.security.jwt.AuthenticationTokenFilter;
+import com.springboot.jwt.security.jwt.JWTUtils;
+import com.springboot.jwt.services.UserDetailsSvceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -30,8 +32,8 @@ public class WebSecurityConfiguration {
     }
 
     @Bean
-    public AuthenticationTokenFilter authenticationTokenFilterJwt(){
-        return new AuthenticationTokenFilter();
+    public AuthenticationTokenFilter authenticationTokenFilterJwt(final JWTUtils jwtUtils, final UserDetailsSvceImpl userDetailsSvc){
+        return new AuthenticationTokenFilter(jwtUtils, userDetailsSvc);
     }
 
     /**
@@ -49,7 +51,7 @@ public class WebSecurityConfiguration {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationTokenFilter authenticationTokenFilter) throws Exception {
         http.cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
@@ -58,7 +60,7 @@ public class WebSecurityConfiguration {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/test/**").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(authenticationTokenFilterJwt(), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(authenticationTokenFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

@@ -4,7 +4,6 @@ import com.springboot.jwt.exception.ServiceException;
 import com.springboot.jwt.payloads.response.MessageResponse;
 import com.springboot.jwt.security.jwt.JWTUtils;
 import com.springboot.jwt.security.jwt.TokenValidationHelper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -16,8 +15,11 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/test")
 public class TestAuthenticationController {
 
-    @Autowired
-    JWTUtils jwtUtils;
+    private final JWTUtils jwtUtils;
+
+    public TestAuthenticationController(final JWTUtils jwtUtils) {
+        this.jwtUtils = jwtUtils;
+    }
 
     @GetMapping("/all")
     public String allAccess() {

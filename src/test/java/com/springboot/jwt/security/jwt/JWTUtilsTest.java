@@ -6,11 +6,9 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.springboot.jwt.services.UserDetailsSvcImplementation;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Date;
 import java.util.List;
@@ -19,13 +17,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JWTUtilsTest {
 
-    private final JWTUtils jwtUtils = new JWTUtils();
-
-    @BeforeEach
-    void setUp() {
-        ReflectionTestUtils.setField(jwtUtils, "keyStorePassword", "password");
-        ReflectionTestUtils.setField(jwtUtils, "privateKeyPassword", "password");
-        ReflectionTestUtils.setField(jwtUtils, "privateKeyAlias", "mykey");
+    private static JWTUtils jwtUtils(int expirationMs) {
+        return new JWTUtils(expirationMs, "password", "password", "mykey");
     }
 
     private Authentication authFor(String username) {
@@ -36,7 +29,7 @@ class JWTUtilsTest {
 
     @Test
     void generatedTokenValidatesAndReturnsSubject() {
-        ReflectionTestUtils.setField(jwtUtils, "jwtExpirationMs", 60_000);
+        JWTUtils jwtUtils = jwtUtils(60_000);
         String token = jwtUtils.generateJwtToken(authFor("alice"));
 
         assertTrue(jwtUtils.validateJwtToken(token));
@@ -45,13 +38,13 @@ class JWTUtilsTest {
 
     @Test
     void expiredTokenIsRejected() {
-        ReflectionTestUtils.setField(jwtUtils, "jwtExpirationMs", -60_000);
+        JWTUtils jwtUtils = jwtUtils(-60_000);
         assertFalse(jwtUtils.validateJwtToken(jwtUtils.generateJwtToken(authFor("alice"))));
     }
 
     @Test
     void tamperedTokenIsRejected() {
-        ReflectionTestUtils.setField(jwtUtils, "jwtExpirationMs", 60_000);
+        JWTUtils jwtUtils = jwtUtils(60_000);
         String token = jwtUtils.generateJwtToken(authFor("alice"));
         String[] parts = token.split("\\.");
         String forged = parts[0] + "." + parts[1] + "." + "A".repeat(parts[2].length());
@@ -60,7 +53,7 @@ class JWTUtilsTest {
 
     @Test
     void tokenSignedWithOtherKeyOrAlgorithmIsRejected() throws Exception {
-        ReflectionTestUtils.setField(jwtUtils, "jwtExpirationMs", 60_000);
+        JWTUtils jwtUtils = jwtUtils(60_000);
         JWTClaimsSet claims = new JWTClaimsSet.Builder().subject("mallory")
                 .expirationTime(new Date(System.currentTimeMillis() + 60_000)).build();
         SignedJWT other = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
