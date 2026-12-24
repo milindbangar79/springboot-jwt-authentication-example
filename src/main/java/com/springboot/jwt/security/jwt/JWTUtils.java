@@ -28,17 +28,20 @@ import java.util.UUID;
 @Component
 public class JWTUtils {
 
-    @Value("${auth.app.jwtExpirationMs}")
-    private int jwtExpirationMs;
+    private final int jwtExpirationMs;
+    private final String privateKeyPassword;
+    private final String keyStorePassword;
+    private final String privateKeyAlias;
 
-    @Value("${auth.app.privateKey.password}")
-    private String privateKeyPassword;
-
-    @Value("${auth.app.keyStore.password}")
-    private String keyStorePassword;
-
-    @Value("${auth.app.privateKey.alias}")
-    private String privateKeyAlias;
+    public JWTUtils(@Value("${auth.app.jwtExpirationMs}") int jwtExpirationMs,
+                    @Value("${auth.app.privateKey.password}") String privateKeyPassword,
+                    @Value("${auth.app.keyStore.password}") String keyStorePassword,
+                    @Value("${auth.app.privateKey.alias}") String privateKeyAlias) {
+        this.jwtExpirationMs = jwtExpirationMs;
+        this.privateKeyPassword = privateKeyPassword;
+        this.keyStorePassword = keyStorePassword;
+        this.privateKeyAlias = privateKeyAlias;
+    }
 
     private static final Logger logger = LoggerFactory.getLogger(JWTUtils.class);
 
