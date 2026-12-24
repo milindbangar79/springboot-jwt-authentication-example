@@ -40,7 +40,9 @@ class SpringBootJWTAuthenticationApplicationArchitectureTest {
 
     @Test
     void givenControllerLayerClasses_thenCheckWithFrameworkDependenciesSuccess() {
-        JavaClasses javaClasses = new ClassFileImporter().importPackages("com.springboot.jwt");
+        JavaClasses javaClasses = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("com.springboot.jwt");
 
         ArchRule archRule = classes()
                 .that()

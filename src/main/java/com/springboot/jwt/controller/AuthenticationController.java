@@ -1,5 +1,6 @@
 package com.springboot.jwt.controller;
 
+import com.springboot.jwt.exception.DuplicateUserException;
 import com.springboot.jwt.exception.ServiceException;
 import com.springboot.jwt.payloads.request.LoginRequest;
 import com.springboot.jwt.payloads.request.SignUpRequest;
@@ -61,7 +62,11 @@ public class AuthenticationController {
     @PostMapping("/signup")
     public ResponseEntity<MessageResponse> registerUser(@Valid @RequestBody SignUpRequest signUpRequest) throws ServiceException {
 
-        userRegistrationService.register(signUpRequest);
+        try {
+            userRegistrationService.register(signUpRequest);
+        } catch (DuplicateUserException e) {
+            return ResponseEntity.badRequest().body(new MessageResponse(e.getMessage()));
+        }
         return ResponseEntity.ok(new MessageResponse("User registered successfully!"));
     }
 
