@@ -60,7 +60,7 @@ class SpringBootJWTAuthenticationApplicationArchitectureTest {
 
         JavaClasses javaClasses = new ClassFileImporter().importPackages("com.springboot.jwt");
 
-        Architectures.LayeredArchitecture arch = layeredArchitecture()
+        Architectures.LayeredArchitecture arch = layeredArchitecture().consideringAllDependencies()
                 // Define layers
                 .layer("Controller").definedBy("..controller..")
                 .layer("Service").definedBy("..services..")
