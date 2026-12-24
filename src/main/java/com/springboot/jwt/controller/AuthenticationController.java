@@ -12,8 +12,8 @@ import com.springboot.jwt.repository.RoleRepository;
 import com.springboot.jwt.repository.UserRepository;
 import com.springboot.jwt.security.jwt.JWTUtils;
 import com.springboot.jwt.services.UserDetailsSvcImplementation;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,7 +26,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/auth")
 public class AuthenticationController {
 
-    private static final Logger log = LogManager.getLogger(AuthenticationController.class);
+    private static final Logger log = LoggerFactory.getLogger(AuthenticationController.class);
 
     private static final String EXCEPTION_MESSAGE = "Exception Received While Processing Request {} with exception {}";
     private static final String ERROR_ROLE_IS_NOT_FOUND = "Error: Role is not found.";

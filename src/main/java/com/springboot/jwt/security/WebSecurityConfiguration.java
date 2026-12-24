@@ -3,33 +3,29 @@ package com.springboot.jwt.security;
 
 import com.springboot.jwt.security.jwt.AuthenticationEntryPointJwt;
 import com.springboot.jwt.security.jwt.AuthenticationTokenFilter;
-import com.springboot.jwt.services.UserDetailsSvceImpl;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
-@EnableGlobalMethodSecurity(prePostEnabled = true)
-public class WebSecurityConfiguration extends WebSecurityConfigurerAdapter {
+@EnableMethodSecurity
+public class WebSecurityConfiguration {
 
-
-    private final UserDetailsSvceImpl userDetailsSvce;
     private final AuthenticationEntryPointJwt unauthorizedHandler;
 
-    @Autowired
-    public WebSecurityConfiguration(final UserDetailsSvceImpl userDetailsSvce, final AuthenticationEntryPointJwt unauthorizedHandler){
-        this.userDetailsSvce = userDetailsSvce;
+    public WebSecurityConfiguration(final AuthenticationEntryPointJwt unauthorizedHandler){
         this.unauthorizedHandler = unauthorizedHandler;
     }
 
@@ -38,15 +34,13 @@ public class WebSecurityConfiguration extends WebSecurityConfigurerAdapter {
         return new AuthenticationTokenFilter();
     }
 
-    @Override
-    public void configure(AuthenticationManagerBuilder authenticationManagerBuilder) throws Exception {
-        authenticationManagerBuilder.userDetailsService(userDetailsSvce).passwordEncoder(passwordEncoder());
-    }
-
+    /**
+     * The AuthenticationManager is built by Spring Security from the UserDetailsService
+     * and PasswordEncoder beans (DaoAuthenticationProvider).
+     */
     @Bean
-    @Override
-    public AuthenticationManager authenticationManagerBean() throws Exception {
-        return super.authenticationManagerBean();
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration) throws Exception {
+        return authenticationConfiguration.getAuthenticationManager();
     }
 
     @Bean
@@ -54,16 +48,19 @@ public class WebSecurityConfiguration extends WebSecurityConfigurerAdapter {
         return new BCryptPasswordEncoder();
     }
 
-    @Override
-    protected void configure(HttpSecurity http) throws Exception {
-        http.cors().and().csrf().disable()
-                .exceptionHandling().authenticationEntryPoint(unauthorizedHandler).and()
-                .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS).and()
-                .authorizeRequests().antMatchers("/api/auth/**").permitAll()
-                .antMatchers("/api/test/**").permitAll()
-                .anyRequest().authenticated();
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http.cors(Customizer.withDefaults())
+                .csrf(AbstractHttpConfigurer::disable)
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/test/**").permitAll()
+                        .anyRequest().authenticated())
+                .addFilterBefore(authenticationTokenFilterJwt(), UsernamePasswordAuthenticationFilter.class);
 
-        http.addFilterBefore(authenticationTokenFilterJwt(), UsernamePasswordAuthenticationFilter.class);
+        return http.build();
     }
 
 }
