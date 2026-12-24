@@ -45,7 +45,7 @@ class SpringBootJWTAuthenticationApplicationArchitectureTest {
                 .that()
                 .resideInAPackage("..controller..")
                 .should().onlyDependOnClassesThat()
-                .resideInAnyPackage("..services..", "..repository..","..security..","..payloads..","..models..","..exception..","org.slf4j..","java..", "javax..", "org.springframework..");
+                .resideInAnyPackage("..services..", "..repository..","..security..","..payloads..","..models..","..exception..","org.slf4j..","java..", "jakarta..", "org.springframework..");
 
         archRule.check(javaClasses);
     }
@@ -60,7 +60,7 @@ class SpringBootJWTAuthenticationApplicationArchitectureTest {
 
         JavaClasses javaClasses = new ClassFileImporter().importPackages("com.springboot.jwt");
 
-        Architectures.LayeredArchitecture arch = layeredArchitecture()
+        Architectures.LayeredArchitecture arch = layeredArchitecture().consideringAllDependencies()
                 // Define layers
                 .layer("Controller").definedBy("..controller..")
                 .layer("Service").definedBy("..services..")

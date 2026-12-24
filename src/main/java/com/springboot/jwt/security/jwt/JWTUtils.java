@@ -3,17 +3,26 @@ package com.springboot.jwt.security.jwt;
 
 import com.springboot.jwt.exception.ServiceException;
 import com.springboot.jwt.services.UserDetailsSvcImplementation;
-import io.jsonwebtoken.*;
-import io.jsonwebtoken.security.SecurityException;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jwt.proc.BadJWTException;
+import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
+import org.slf4j.LoggerFactory;
+import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
-import javax.validation.constraints.NotNull;
-import java.security.PrivateKey;
+import jakarta.validation.constraints.NotNull;
+import java.security.interfaces.RSAPublicKey;
+import java.text.ParseException;
 import java.util.Date;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -31,10 +40,13 @@ public class JWTUtils {
     @Value("${auth.app.privateKey.alias}")
     private String privateKeyAlias;
 
-    private static final Logger logger = LogManager.getLogger(JWTUtils.class);
+    private static final Logger logger = LoggerFactory.getLogger(JWTUtils.class);
 
-    //Do not use this approach for actualt implementation. Instead use Key based approach
-    private static final String ENCODED_KEY = "SecretKeyToGenJWTsToGenerateTokenWhichWillBeUsedEventuallyToDecodeAndGetSubject";
+    private static final JWSAlgorithm SIGNING_ALGORITHM = JWSAlgorithm.RS256;
+
+    // Loaded lazily from the keystore and cached
+    private volatile RSASSASigner signer;
+    private volatile RSASSAVerifier verifier;
 
     /**
      *
@@ -43,27 +55,32 @@ public class JWTUtils {
      */
     public String generateJwtToken(@NotNull Authentication authentication) {
 
-
         UserDetailsSvcImplementation userPrincipal = (UserDetailsSvcImplementation) authentication.getPrincipal();
+        Date now = new Date();
 
-        return Jwts.builder()
-                .setSubject(userPrincipal.getUsername())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date((new Date()).getTime() + jwtExpirationMs))
-                .setId(UUID.randomUUID().toString())
-                .signWith(SignatureAlgorithm.HS512, ENCODED_KEY.getBytes())
-                .compact();
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .subject(userPrincipal.getUsername())
+                .issueTime(now)
+                .expirationTime(new Date(now.getTime() + jwtExpirationMs))
+                .jwtID(UUID.randomUUID().toString())
+                .build();
+
+        try {
+            SignedJWT jwt = new SignedJWT(new JWSHeader(SIGNING_ALGORITHM), claims);
+            jwt.sign(getSigner());
+            return jwt.serialize();
+        } catch (JOSEException | ServiceException e) {
+            throw new IllegalStateException("Unable to sign JWT", e);
+        }
     }
 
     public String getUserNameFromJwtToken(String token) {
 
-        return Jwts
-                .parserBuilder()
-                .setSigningKey(ENCODED_KEY.getBytes())
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
+        try {
+            return verify(token).getSubject();
+        } catch (ParseException | JOSEException | BadJWTException | ServiceException e) {
+            throw new IllegalArgumentException("Invalid JWT token: " + e.getMessage(), e);
+        }
     }
 
     /**
@@ -74,24 +91,16 @@ public class JWTUtils {
     public boolean validateJwtToken(String authToken) {
 
         try {
-            Jws<Claims> jwsString = Jwts
-                    .parserBuilder()
-                    .setSigningKey(ENCODED_KEY.getBytes())
-                    .build()
-                    .parseClaimsJws(authToken);
-
-            if(!jwsString.getSignature().isEmpty()){
-                return true;
-            }
-
-        } catch (SecurityException e) {
-            logger.error("Invalid JWT signature: {}", e.getMessage());
-        } catch (MalformedJwtException e) {
+            verify(authToken);
+            return true;
+        } catch (ParseException e) {
             logger.error("Invalid JWT token: {}", e.getMessage());
-        } catch (ExpiredJwtException e) {
-            logger.error("JWT token is expired: {}", e.getMessage());
-        } catch (UnsupportedJwtException e) {
-            logger.error("JWT token is unsupported: {}", e.getMessage());
+        } catch (JOSEException e) {
+            logger.error("Invalid JWT signature: {}", e.getMessage());
+        } catch (ServiceException e) {
+            logger.error("Unable to load verification key: {}", e.getMessage());
+        } catch (BadJWTException e) {
+            logger.error("JWT token is invalid or expired: {}", e.getMessage());
         } catch (IllegalArgumentException e) {
             logger.error("JWT claims string is empty: {}", e.getMessage());
         }
@@ -99,13 +108,46 @@ public class JWTUtils {
     }
 
     /**
-     *
-     * @throws ServiceException
+     * Parses the token, verifies the RS256 signature and validates the claims (expiry etc).
      */
-    private PrivateKey getKey() throws ServiceException{
+    private JWTClaimsSet verify(String token) throws ParseException, JOSEException, BadJWTException, ServiceException {
 
-        KeyStoreAccessorHelper keyStoreAccessorHelper = new KeyStoreAccessorHelper("",keyStorePassword,privateKeyPassword);
-        return keyStoreAccessorHelper.getPrivateKey(privateKeyAlias);
+        SignedJWT jwt = SignedJWT.parse(token);
+
+        if (!SIGNING_ALGORITHM.equals(jwt.getHeader().getAlgorithm())
+                || !jwt.verify(getVerifier())) {
+            throw new JOSEException("JWT signature does not match");
+        }
+
+        JWTClaimsSet claims = jwt.getJWTClaimsSet();
+        new DefaultJWTClaimsVerifier<>(null, Set.of("sub", "exp")).verify(claims, null);
+        return claims;
+    }
+
+    private RSASSASigner getSigner() throws ServiceException {
+        if (signer == null) {
+            synchronized (this) {
+                if (signer == null) {
+                    signer = new RSASSASigner(loadKeyStore().getPrivateKey(privateKeyAlias));
+                }
+            }
+        }
+        return signer;
+    }
+
+    private RSASSAVerifier getVerifier() throws ServiceException, JOSEException {
+        if (verifier == null) {
+            synchronized (this) {
+                if (verifier == null) {
+                    verifier = new RSASSAVerifier((RSAPublicKey) loadKeyStore().getPublicKey(privateKeyAlias));
+                }
+            }
+        }
+        return verifier;
+    }
+
+    private KeyStoreAccessorHelper loadKeyStore() throws ServiceException {
+        return new KeyStoreAccessorHelper("", keyStorePassword, privateKeyPassword);
     }
 
 }
