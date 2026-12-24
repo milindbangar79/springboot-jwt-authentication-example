@@ -42,7 +42,8 @@ JWTs are signed with **RS256** using the RSA private key held in the keystore an
 
 ### Authentication Controller Sequence Flows
 
-* Register User Flow (it does not involve JWT signing or validation. The diagram below predates a refactor: `AuthenticationController` now delegates to `UserRegistrationService`, which performs the `RoleRepository`/`UserRepository` calls shown, so the controller no longer touches repositories directly)
+* Register User Flow (it does not involve JWT signing or validation. The diagram below predates a refactor: `AuthenticationController` now delegates to `UserRegistrationService`, which performs the `RoleRepository`/`UserRepository` calls shown, so the controller no longer touches repositories directly).
+  `UserRegistrationService` first checks `existsByUsername` and `existsByEmail`; if either is taken it throws `DuplicateUserException` and `POST /api/auth/signup` responds `400` with `{"message": "Error: Username is already taken!"}` or `"Error: Email is already in use!"`, and nothing is saved
 ![](images/RegisterUserFlow.png)
 
 * Authenticate User Flow (the original diagram below only shows the controller-level calls; the detailed flow with the keystore-based signing is in the Mermaid diagram that follows)
