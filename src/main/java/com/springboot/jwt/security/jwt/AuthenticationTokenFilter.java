@@ -5,7 +5,6 @@ import com.springboot.jwt.services.UserDetailsSvceImpl;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -22,11 +21,13 @@ public class AuthenticationTokenFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(AuthenticationTokenFilter.class);
 
-    @Autowired
-    JWTUtils jwtUtils;
+    private final JWTUtils jwtUtils;
+    private final UserDetailsSvceImpl userDetailsSvc;
 
-    @Autowired
-    UserDetailsSvceImpl userDetailsSvc;
+    public AuthenticationTokenFilter(final JWTUtils jwtUtils, final UserDetailsSvceImpl userDetailsSvc) {
+        this.jwtUtils = jwtUtils;
+        this.userDetailsSvc = userDetailsSvc;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse, FilterChain filterChain) throws ServletException, IOException {
