@@ -1,5 +1,6 @@
 package com.springboot.jwt.services;
 
+import com.springboot.jwt.exception.DuplicateUserException;
 import com.springboot.jwt.exception.ServiceException;
 import com.springboot.jwt.models.Role;
 import com.springboot.jwt.models.RoleEnum;
@@ -21,6 +22,8 @@ public class UserRegistrationService {
     private static final Logger log = LoggerFactory.getLogger(UserRegistrationService.class);
 
     private static final String EXCEPTION_MESSAGE = "Exception Received While Processing Request {} with exception {}";
+    private static final String USERNAME_ALREADY_TAKEN = "Error: Username is already taken!";
+    private static final String EMAIL_ALREADY_IN_USE = "Error: Email is already in use!";
     private static final String ERROR_ROLE_IS_NOT_FOUND = "Error: Role is not found.";
 
     private final UserRepository userRepository;
@@ -34,6 +37,13 @@ public class UserRegistrationService {
     }
 
     public void register(SignUpRequest signUpRequest) throws ServiceException {
+
+        if (Boolean.TRUE.equals(userRepository.existsByUsername(signUpRequest.getUsername()))) {
+            throw new DuplicateUserException(USERNAME_ALREADY_TAKEN);
+        }
+        if (Boolean.TRUE.equals(userRepository.existsByEmail(signUpRequest.getEmail()))) {
+            throw new DuplicateUserException(EMAIL_ALREADY_IN_USE);
+        }
 
         // Create new user's account
         User user = new User(signUpRequest.getUsername(),
