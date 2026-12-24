@@ -6,6 +6,7 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.springboot.jwt.services.UserDetailsSvcImplementation;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -19,6 +20,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class JWTUtilsTest {
 
     private final JWTUtils jwtUtils = new JWTUtils();
+
+    @BeforeEach
+    void setUp() {
+        ReflectionTestUtils.setField(jwtUtils, "keyStorePassword", "password");
+        ReflectionTestUtils.setField(jwtUtils, "privateKeyPassword", "password");
+        ReflectionTestUtils.setField(jwtUtils, "privateKeyAlias", "mykey");
+    }
 
     private Authentication authFor(String username) {
         UserDetailsSvcImplementation principal =
@@ -52,11 +60,19 @@ class JWTUtilsTest {
 
     @Test
     void tokenSignedWithOtherKeyOrAlgorithmIsRejected() throws Exception {
+        ReflectionTestUtils.setField(jwtUtils, "jwtExpirationMs", 60_000);
         JWTClaimsSet claims = new JWTClaimsSet.Builder().subject("mallory")
                 .expirationTime(new Date(System.currentTimeMillis() + 60_000)).build();
         SignedJWT other = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
         other.sign(new MACSigner(new byte[32]));
         assertFalse(jwtUtils.validateJwtToken(other.serialize()));
+
+        // RS256 token signed with a different RSA key
+        java.security.KeyPairGenerator gen = java.security.KeyPairGenerator.getInstance("RSA");
+        gen.initialize(2048);
+        SignedJWT rogue = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims);
+        rogue.sign(new com.nimbusds.jose.crypto.RSASSASigner(gen.generateKeyPair().getPrivate()));
+        assertFalse(jwtUtils.validateJwtToken(rogue.serialize()));
         assertFalse(jwtUtils.validateJwtToken("not-a-jwt"));
         assertFalse(jwtUtils.validateJwtToken(""));
     }
