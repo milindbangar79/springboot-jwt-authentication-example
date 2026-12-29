@@ -1,0 +1,6 @@
+# Blocks secrets before they reach a commit. Install once with: pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks

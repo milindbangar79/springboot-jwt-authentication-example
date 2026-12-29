@@ -43,6 +43,17 @@ public class SpringBootJWTAuthenticationApplicationCodingRulesTest {
                     .andShould().beFinal()
                     .because("we agreed on this convention");
 
+    /** Spring Boot 4 uses Jackson 3 (tools.jackson). Annotations keep com.fasterxml.jackson.annotation, so only databind is banned. */
+    @ArchTest
+    final ArchRule no_jackson2_databind =
+            noClasses().should().dependOnClassesThat().resideInAPackage("com.fasterxml.jackson.databind..")
+                    .because("Spring Boot 4 uses Jackson 3 (tools.jackson.databind)");
+
+    @ArchTest
+    final ArchRule no_thread_sleep =
+            noClasses().should().callMethod(Thread.class, "sleep", long.class)
+                    .because("wait for the outcome (Awaitility / Future.get(timeout)) instead of sleeping");
+
     @ArchTest
     final ArchRule no_jodatime = NO_CLASSES_SHOULD_USE_JODATIME;
 

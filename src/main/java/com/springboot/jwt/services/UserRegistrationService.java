@@ -38,19 +38,19 @@ public class UserRegistrationService {
 
     public void register(SignUpRequest signUpRequest) throws ServiceException {
 
-        if (Boolean.TRUE.equals(userRepository.existsByUsername(signUpRequest.getUsername()))) {
+        if (Boolean.TRUE.equals(userRepository.existsByUsername(signUpRequest.username()))) {
             throw new DuplicateUserException(USERNAME_ALREADY_TAKEN);
         }
-        if (Boolean.TRUE.equals(userRepository.existsByEmail(signUpRequest.getEmail()))) {
+        if (Boolean.TRUE.equals(userRepository.existsByEmail(signUpRequest.email()))) {
             throw new DuplicateUserException(EMAIL_ALREADY_IN_USE);
         }
 
         // Create new user's account
-        User user = new User(signUpRequest.getUsername(),
-                signUpRequest.getEmail(),
-                passwordEncoder.encode(signUpRequest.getPassword()));
+        User user = new User(signUpRequest.username(),
+                signUpRequest.email(),
+                passwordEncoder.encode(signUpRequest.password()));
 
-        Set<String> strRoles = signUpRequest.getRoles();
+        Set<String> strRoles = signUpRequest.roles();
         Set<Role> roles = new HashSet<>();
 
         if (strRoles == null) {

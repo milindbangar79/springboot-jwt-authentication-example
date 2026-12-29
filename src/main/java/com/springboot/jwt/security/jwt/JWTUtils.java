@@ -29,15 +29,18 @@ import java.util.UUID;
 public class JWTUtils {
 
     private final int jwtExpirationMs;
+    private final String keyStorePath;
     private final String privateKeyPassword;
     private final String keyStorePassword;
     private final String privateKeyAlias;
 
     public JWTUtils(@Value("${auth.app.jwtExpirationMs}") int jwtExpirationMs,
+                    @Value("${auth.app.keyStore.path}") String keyStorePath,
                     @Value("${auth.app.privateKey.password}") String privateKeyPassword,
                     @Value("${auth.app.keyStore.password}") String keyStorePassword,
                     @Value("${auth.app.privateKey.alias}") String privateKeyAlias) {
         this.jwtExpirationMs = jwtExpirationMs;
+        this.keyStorePath = keyStorePath;
         this.privateKeyPassword = privateKeyPassword;
         this.keyStorePassword = keyStorePassword;
         this.privateKeyAlias = privateKeyAlias;
@@ -150,7 +153,7 @@ public class JWTUtils {
     }
 
     private KeyStoreAccessorHelper loadKeyStore() throws ServiceException {
-        return new KeyStoreAccessorHelper("", keyStorePassword, privateKeyPassword);
+        return new KeyStoreAccessorHelper(keyStorePath, keyStorePassword, privateKeyPassword);
     }
 
 }
