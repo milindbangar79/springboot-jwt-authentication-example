@@ -1,6 +1,5 @@
 package com.springboot.jwt.security.jwt;
 
-import com.google.common.io.Resources;
 import com.springboot.jwt.constants.AuthenticationConstants;
 import com.springboot.jwt.exception.ServiceException;
 import org.slf4j.LoggerFactory;
@@ -8,6 +7,8 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
@@ -15,6 +16,8 @@ import java.security.cert.CertificateException;
 public class KeyStoreAccessorHelper {
 
     private static final Logger log = LoggerFactory.getLogger(KeyStoreAccessorHelper.class);
+
+    private static final String CLASSPATH_PREFIX = "classpath:";
 
     private final KeyStore keyStore;
     private final String path;
@@ -27,22 +30,30 @@ public class KeyStoreAccessorHelper {
         this.keystorePassword = keystorePassword;
         this.privateKeyStorePassword = keystorePassword;
 
-
         log.info("Attempting to load keystore from path {}", path);
 
-        try (InputStream inputStream = Resources.getResource("identity-new.jks").openStream()) {
-            if (null == inputStream) {
-                log.debug("Keystore from path {} could not be loaded", this.path);
-                throw new ServiceException("KeyStore from path " + path + " could not be loaded",new ServiceException().fillInStackTrace());
-            }
-
-            this.keyStore = KeyStore.getInstance("JKS");
+        try (InputStream inputStream = open(path)) {
+            this.keyStore = KeyStore.getInstance("PKCS12");
             this.keyStore.load(inputStream, keystorePassword.toCharArray());
 
         } catch (KeyStoreException | CertificateException | NoSuchAlgorithmException | IOException e) {
             throw new ServiceException("Failed to load keystore from " + path, e);
         }
 
+    }
+
+    /**
+     * The keystore lives outside the repository; "classpath:" is also accepted for tests.
+     */
+    private static InputStream open(String path) throws IOException {
+        if (path.startsWith(CLASSPATH_PREFIX)) {
+            InputStream in = KeyStoreAccessorHelper.class.getResourceAsStream("/" + path.substring(CLASSPATH_PREFIX.length()));
+            if (in == null) {
+                throw new IOException("Classpath keystore not found: " + path);
+            }
+            return in;
+        }
+        return Files.newInputStream(Path.of(path));
     }
 
     public KeyStoreAccessorHelper(String path, String keyStorePassword, String privateKeyStorePassword)

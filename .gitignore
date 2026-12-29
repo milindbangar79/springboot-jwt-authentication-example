@@ -31,3 +31,10 @@ target
 .factorypath
 .classpath
 .project
+# Key material and local keystores must never be committed
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+/keystore/
