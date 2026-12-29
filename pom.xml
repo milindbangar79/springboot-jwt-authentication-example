@@ -21,7 +21,7 @@
         <!-- For Docker Image Build -->
         <docker.org>springtest</docker.org>
         <docker.version>${project.version}</docker.version>
-        <jib.version>3.4.4</jib.version>
+        <jib.version>3.5.4</jib.version>
     </properties>
 
     <!-- Main Dependencies -->
