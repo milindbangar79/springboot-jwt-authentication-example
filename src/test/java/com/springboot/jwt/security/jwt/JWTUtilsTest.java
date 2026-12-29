@@ -6,10 +6,13 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.springboot.jwt.services.UserDetailsSvcImplementation;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
+import java.nio.file.Path;
 import java.util.Date;
 import java.util.List;
 
@@ -17,8 +20,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class JWTUtilsTest {
 
+    @TempDir
+    static Path tempDir;
+
+    private static Path keystore;
+
+    @BeforeAll
+    static void createKeyStore() throws Exception {
+        keystore = TestKeyStore.create(tempDir);
+    }
+
     private static JWTUtils jwtUtils(int expirationMs) {
-        return new JWTUtils(expirationMs, "password", "password", "mykey");
+        return new JWTUtils(expirationMs, keystore.toString(), TestKeyStore.PASSWORD, TestKeyStore.PASSWORD, TestKeyStore.ALIAS);
     }
 
     private Authentication authFor(String username) {

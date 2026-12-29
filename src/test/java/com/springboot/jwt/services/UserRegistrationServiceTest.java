@@ -29,11 +29,7 @@ class UserRegistrationServiceTest {
             new UserRegistrationService(userRepository, roleRepository, passwordEncoder);
 
     private SignUpRequest request() {
-        SignUpRequest request = new SignUpRequest();
-        request.setUsername("alice");
-        request.setEmail("alice@example.com");
-        request.setPassword("secret");
-        return request;
+        return new SignUpRequest("alice", "alice@example.com", null, "secret");
     }
 
     @Test

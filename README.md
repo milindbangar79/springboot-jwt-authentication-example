@@ -2,48 +2,41 @@
 
 Sample Springboot Based Authentication Application leveraging SpringSecurity
 
-**Stack:** Spring Boot 4.2.1 (Spring Security 7), Java 17+, MongoDB, [Nimbus JOSE + JWT](https://connect2id.com/products/nimbus-jose-jwt) 10.11.1
+**Stack:** Spring Boot 4.2.1 (Spring Security 7), Java 25, MongoDB, [Nimbus JOSE + JWT](https://connect2id.com/products/nimbus-jose-jwt) 10.11.1
 
-JWTs are signed with **RS256** using the RSA private key held in the keystore and verified with the matching certificate's public key. No shared secret is kept in the source code.
+JWTs are signed with **RS256** using the RSA private key held in an external keystore and verified with the matching certificate's public key. No secret or key material is kept in the repository.
 
-#### Pre-requiste : In order to Sign the JWT Generated and Decoding
+> **Why the conventions here look the way they do:** see [docs/SPRING_BOOT_4_PARADIGMS.md](docs/SPRING_BOOT_4_PARADIGMS.md).
 
-**Create Public and Private Keys**
+#### Pre-requisite : a signing key (never committed)
 
-**_Create PrivateKey and Public Cert for 10 years_** 
+Tokens are signed with an RSA key held in a PKCS12 keystore that lives **outside the repository** (`*.p12`, `*.jks`, `*.pem` and `*.key` are git-ignored).
 
-```openssl req -newkey rsa:2048 -x509 -keyout cakey.pem -out cacert.pem -days 3650 ```
+**Generate a key pair**
 
+```AUTH_KEYSTORE_PASSWORD='<strong unique password>' scripts/generate-keystore.sh ./keystore/jwt-signing.p12```
 
-**Add the Key and Certificate in a JKS**
-* Step 1 : create PKCS12 using keys generated , -name is alias for private key
+**Run the application with the key supplied through the environment** (there are deliberately no defaults for the secrets, so startup fails if one is missing):
 
-```openssl pkcs12 -export -in cacert.pem -inkey cakey.pem -out identity-new.p12 -name "mykey" ```
+| Environment variable | Property | Meaning |
+|---|---|---|
+| `AUTH_KEYSTORE_PATH` | `auth.app.keyStore.path` | Path of the PKCS12 keystore (`classpath:` is also accepted for tests) |
+| `AUTH_KEYSTORE_PASSWORD` | `auth.app.keyStore.password` | Keystore password |
+| `AUTH_PRIVATE_KEY_PASSWORD` | `auth.app.privateKey.password` | Private key password (PKCS12 uses the same password as the keystore) |
+| `AUTH_PRIVATE_KEY_ALIAS` | `auth.app.privateKey.alias` | Alias of the key entry (default `jwt-signing`) |
+| - | `auth.app.jwtExpirationMs` | Token lifetime in milliseconds |
 
+Rotate the key by generating a new keystore and redeploying; tokens signed with the old key stop validating.
+In production, inject these from your secret manager. Install the secret-scanning hook once with `pre-commit install`.
 
-* Step 2 : Import PKCS12 to JKS
+**Requirements:** Java 25, MongoDB on `localhost:27017` (see `application.yml`).
 
-```keytool -importkeystore -destkeystore identity-new.jks -deststorepass password -srckeystore identity-new.p12 -srcstoretype PKCS12 -srcstorepass password```
-
-* Step 3 : Create a Truststore with Public key
-
-```keytool -import -file cacert.pem -keystore trust.jks -storepass password```
-
-* Step 4 : Place `identity-new.jks` on the classpath (`src/main/resources`) and set the matching values in `application.properties`
-
-| Property | Meaning |
-|---|---|
-| `auth.app.keyStore.password` | Keystore password |
-| `auth.app.privateKey.password` | Private key password |
-| `auth.app.privateKey.alias` | Alias of the RSA key entry (`mykey` above) |
-| `auth.app.jwtExpirationMs` | Token lifetime in milliseconds |
-
-> **Note:** The keystore and passwords checked into this repository are for the sample only. For real use, supply the keystore and passwords from outside the repo (environment variables / secret manager) and generate your own key pair.
+**Operations:** `/actuator/health/liveness` and `/actuator/health/readiness` are public, no other actuator endpoint is exposed, and request handling runs on virtual threads. Errors are returned as RFC 9457 Problem Details.
 
 ### Authentication Controller Sequence Flows
 
 * Register User Flow (it does not involve JWT signing or validation. The diagram below predates a refactor: `AuthenticationController` now delegates to `UserRegistrationService`, which performs the `RoleRepository`/`UserRepository` calls shown, so the controller no longer touches repositories directly).
-  `UserRegistrationService` first checks `existsByUsername` and `existsByEmail`; if either is taken it throws `DuplicateUserException` and `POST /api/auth/signup` responds `400` with `{"message": "Error: Username is already taken!"}` or `"Error: Email is already in use!"`, and nothing is saved
+  `UserRegistrationService` first checks `existsByUsername` and `existsByEmail`; if either is taken it throws `DuplicateUserException` and `POST /api/auth/signup` responds `409` with a Problem Details body (`detail`: `Error: Username is already taken!` or `Error: Email is already in use!`), and nothing is saved
 ![](images/RegisterUserFlow.png)
 
 * Authenticate User Flow (the original diagram below only shows the controller-level calls; the detailed flow with the keystore-based signing is in the Mermaid diagram that follows)
@@ -70,7 +63,7 @@ sequenceDiagram
     AM-->>AC: Authentication (BCrypt password matched)
     AC->>JU: generateJwtToken(authentication)
     opt first call only (signer is cached afterwards)
-        JU->>KS: load keystore, getPrivateKey(alias)
+        JU->>KS: load keystore from AUTH_KEYSTORE_PATH, getPrivateKey(alias)
         KS-->>JU: RSA PrivateKey
     end
     JU->>JU: build claims (sub, iat, exp, jti) and sign with RS256
@@ -92,7 +85,7 @@ sequenceDiagram
 
     Client->>F: request with "Authorization: Bearer <jwt>"
     F->>TV: parseAuthorizationHeader
-    TV-->>F: jwt (or ServiceException if missing / not Bearer)
+    TV-->>F: jwt (or TokenException if missing / not Bearer)
     F->>JU: validateJwtToken(jwt)
     opt first call only (verifier is cached afterwards)
         JU->>KS: load keystore, getPublicKey(alias)
@@ -114,6 +107,9 @@ If the header is missing or the token is invalid, the filter does not set an `Au
 
 * **jjwt replaced with Nimbus JOSE + JWT** because of an unpatched high-severity vulnerability in jjwt. The only code affected is `JWTUtils`; its public methods are unchanged, so the controller and filter flows are the same.
 * **Signing changed from HS512 (hardcoded shared secret) to RS256 (keystore key pair).** Tokens issued before this change no longer validate, so users must sign in again. Validation only accepts RS256, which blocks algorithm-confusion attacks.
+* **Secrets removed from the repository and rotated:** the old keystore, private key and `password` / `password` settings were deleted and the key pair must be regenerated (see above). Tokens signed with the old key no longer validate.
+* **Signup conflicts now return `409`** (Problem Details) instead of `400`; missing or malformed bearer tokens on `/api/test/verify` return `401`; unexpected failures return a generic `500` that never echoes the exception message.
+* **DTOs are records**; `POST /api/auth/signup` still accepts the legacy `"role"` key as an alias of `"roles"`.
 * **Spring Boot 2.7.4 -> 4.2.1:** `javax.*` is now `jakarta.*`; `WebSecurityConfigurerAdapter` was replaced by a `SecurityFilterChain` bean (`WebSecurityConfiguration`); `AuthenticationManager` is built from the `UserDetailsService` and `PasswordEncoder` beans; logging uses SLF4J. These are internal wiring changes and do not alter the request/response sequences above.
 
 
