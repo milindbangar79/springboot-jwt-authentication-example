@@ -33,8 +33,8 @@ measurements; everything marked *(verified here)* was checked against this codeb
 
 | Paradigm | Where (verified here) |
 |---|---|
-| Secrets out of git | `application.properties` reads `AUTH_KEYSTORE_PATH`, `AUTH_KEYSTORE_PASSWORD`, `AUTH_PRIVATE_KEY_PASSWORD` with **no defaults**, so startup fails if one is missing. `*.p12`, `*.jks`, `*.pem`, `*.key` are git-ignored, `scripts/generate-keystore.sh` creates a key pair, and `.pre-commit-config.yaml` runs gitleaks. |
-| Problem Details | `GlobalExceptionHandler` returns `409` for duplicate users, `401` for a missing token and a generic `500` that never echoes the exception message. Enabled in `application.properties`. |
+| Secrets out of git | `application.yml` reads `AUTH_KEYSTORE_PATH`, `AUTH_KEYSTORE_PASSWORD`, `AUTH_PRIVATE_KEY_PASSWORD` with **no defaults**, so startup fails if one is missing. `*.p12`, `*.jks`, `*.pem`, `*.key` are git-ignored, `scripts/generate-keystore.sh` creates a key pair, and `.pre-commit-config.yaml` runs gitleaks. |
+| Problem Details | `GlobalExceptionHandler` returns `409` for duplicate users, `401` for a missing token and a generic `500` that never echoes the exception message. Enabled in `application.yml`. |
 | Probes | `spring-boot-starter-actuator`, only `health` exposed, probes enabled, `/actuator/health/**` public in `WebSecurityConfiguration`. Covered by `ActuatorProbesTest`. |
 | Container heap | The Jib `jvmFlags` in `pom.xml`, with base image `eclipse-temurin:25-jre`. |
 | Virtual threads | `spring.threads.virtual.enabled=true`, Java 25 in `pom.xml` and CI. |

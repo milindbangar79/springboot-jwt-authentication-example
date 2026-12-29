@@ -4,3 +4,41 @@ spring:
       database: user_db
       host: localhost
       port: 27017
+  # Run request handling on virtual threads (Java 21+). Remember the real limits are downstream:
+  # the MongoDB connection pool (spring.data.mongodb maxPoolSize) still bounds concurrent queries.
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    # Error responses: RFC 9457 Problem Details, never leak exception messages or stack traces
+    problemdetails:
+      enabled: true
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+
+auth:
+  app:
+    jwtExpirationMs: 8640000
+    # JWT signing key. The keystore is NOT in the repository: generate one with scripts/generate-keystore.sh
+    # and supply these through the environment / your secret manager. The secrets deliberately have no
+    # default, so the application fails fast at startup if they are missing.
+    keyStore:
+      path: "${AUTH_KEYSTORE_PATH}"
+      password: "${AUTH_KEYSTORE_PASSWORD}"
+    privateKey:
+      password: "${AUTH_PRIVATE_KEY_PASSWORD}"
+      alias: "${AUTH_PRIVATE_KEY_ALIAS:jwt-signing}"
+
+# Actuator: expose only health, with separate liveness/readiness probes
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
